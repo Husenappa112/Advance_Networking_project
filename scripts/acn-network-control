@@ -1,0 +1,436 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT="/home/huseni/Downloads/ACN/faultrecovery"
+TOPOLOGY="$PROJECT/topo_large.py"
+PIDFILE="/run/acn-network-control.pid"
+LOG_DIR="/var/log/acn-faultrecovery"
+LOGFILE="$LOG_DIR/topology.log"
+API="http://127.0.0.1:8765/health"
+STARTUP_TIMEOUT=150
+ACTION="${1:-}"
+
+if [[ $# -ne 1 ]]; then
+    echo "Usage: acn-network-control {status|start|stop|restart}" >&2
+    exit 2
+fi
+
+case "$ACTION" in
+    status|start|stop|restart) ;;
+    *) echo "Unsupported operation" >&2; exit 2 ;;
+esac
+
+if [[ "$EUID" -ne 0 ]]; then
+    echo "This restricted helper must be run through its configured sudo rule." >&2
+    exit 1
+fi
+helper_mode="$(stat -c '%a' -- "$0")"
+if [[ ! -f "$0" || -L "$0" || "$(stat -c '%u' -- "$0")" != 0 ]] ||
+    (( (8#$helper_mode & 0022) != 0 )); then
+    echo "The installed network helper must be a protected root-owned regular file." >&2
+    exit 1
+fi
+
+command -v flock >/dev/null || {
+    echo "Missing required command: flock" >&2
+    exit 1
+}
+
+exec 9>/run/acn-network-control.lock
+flock -x 9
+
+api_state() {
+    /usr/bin/python3 - "$API" <<'PY'
+import json
+import sys
+import http.client
+import urllib.error
+import urllib.request
+
+try:
+    response = urllib.request.urlopen(sys.argv[1], timeout=2)
+except urllib.error.HTTPError as error:
+    response = error
+except (http.client.HTTPException, OSError, ValueError):
+    print("unreachable")
+    raise SystemExit(0)
+
+try:
+    with response:
+        body = response.read(16384)
+    print(json.loads(body).get("state", "unknown"))
+except (http.client.HTTPException, OSError, ValueError, TypeError):
+    print("unknown")
+PY
+}
+
+api_error() {
+    /usr/bin/python3 - "$API" <<'PY'
+import json
+import sys
+import http.client
+import urllib.error
+import urllib.request
+
+try:
+    response = urllib.request.urlopen(sys.argv[1], timeout=2)
+except urllib.error.HTTPError as error:
+    response = error
+except (http.client.HTTPException, OSError, ValueError):
+    raise SystemExit(0)
+
+try:
+    with response:
+        body = response.read(16384)
+    detail = json.loads(body).get("error")
+    if isinstance(detail, str) and detail:
+        print(detail)
+except (http.client.HTTPException, OSError, ValueError, TypeError):
+    pass
+PY
+}
+
+process_start_ticks() {
+    local pid="$1" line remainder
+    local -a fields
+    IFS= read -r line <"/proc/$pid/stat" || return 1
+    remainder="${line##*) }"
+    read -r -a fields <<<"$remainder"
+    [[ "${fields[19]:-}" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "${fields[19]}"
+}
+
+process_matches_topology() {
+    local pid="$1" uid executable
+    local -a arguments
+    [[ "$pid" =~ ^[0-9]+$ && -r "/proc/$pid/cmdline" ]] || return 1
+    uid="$(stat -c '%u' -- "/proc/$pid" 2>/dev/null)" || return 1
+    [[ "$uid" == 0 ]] || return 1
+    executable="$(readlink -f -- "/proc/$pid/exe" 2>/dev/null)" || return 1
+    [[ "$executable" == "$(readlink -f /usr/bin/python3)" ]] || return 1
+    mapfile -d '' -t arguments <"/proc/$pid/cmdline" || return 1
+    [[ "${#arguments[@]}" -eq 2
+        && "${arguments[0]}" == "/usr/bin/python3"
+        && "${arguments[1]}" == "$TOPOLOGY" ]]
+}
+
+valid_pid() {
+    [[ -f "$PIDFILE" && ! -L "$PIDFILE" ]] || return 1
+    [[ "$(stat -c '%u' -- "$PIDFILE" 2>/dev/null)" == 0 ]] || return 1
+    local pid recorded_ticks actual_ticks
+    read -r pid recorded_ticks <"$PIDFILE" || return 1
+    [[ "$pid" =~ ^[0-9]+$ && "$recorded_ticks" =~ ^[0-9]+$ ]] || return 1
+    process_matches_topology "$pid" || return 1
+    actual_ticks="$(process_start_ticks "$pid")" || return 1
+    [[ "$actual_ticks" == "$recorded_ticks" ]]
+}
+
+find_topology_processes() {
+    local entry pid ticks
+    for entry in /proc/[0-9]*; do
+        pid="${entry##*/}"
+        if process_matches_topology "$pid"; then
+            ticks="$(process_start_ticks "$pid")" || continue
+            printf '%s %s\n' "$pid" "$ticks"
+        fi
+    done
+}
+
+write_pid_record() {
+    local pid="$1" ticks="$2" temporary
+    temporary="$(mktemp /run/.acn-network-control.pid.XXXXXX)"
+    chmod 600 "$temporary"
+    printf '%s %s\n' "$pid" "$ticks" >"$temporary"
+    mv -f -- "$temporary" "$PIDFILE"
+}
+
+clear_pid_record() {
+    if [[ -e "$PIDFILE" || -L "$PIDFILE" ]]; then
+        [[ ! -L "$PIDFILE" && "$(stat -c '%u' -- "$PIDFILE")" == 0 ]] || {
+            echo "Refusing to remove an unexpected topology PID file." >&2
+            return 1
+        }
+        rm -- "$PIDFILE"
+    fi
+}
+
+managed_pid_record() {
+    local -a candidates
+    if valid_pid; then
+        cat -- "$PIDFILE"
+        return 0
+    fi
+    mapfile -t candidates < <(find_topology_processes)
+    if [[ "${#candidates[@]}" -gt 1 ]]; then
+        echo "Multiple matching topology processes exist; refusing to choose one." >&2
+        return 2
+    fi
+    if [[ "${#candidates[@]}" -eq 1 ]]; then
+        printf '%s\n' "${candidates[0]}"
+        return 0
+    fi
+    return 1
+}
+
+topology_tree_is_trusted() {
+    /usr/bin/python3 - "$PROJECT" <<'PY'
+import os
+import stat
+import sys
+
+requested_root = os.path.abspath(sys.argv[1])
+root = os.path.realpath(requested_root)
+if root != requested_root:
+    print("Refusing privileged execution through a symlinked project path.", file=sys.stderr)
+    raise SystemExit(1)
+components = [root]
+path = root
+while path != os.path.dirname(path):
+    components.append(os.path.dirname(path))
+    path = os.path.dirname(path)
+
+for path in dict.fromkeys(components):
+    try:
+        metadata = os.stat(path, follow_symlinks=False)
+    except OSError as error:
+        print(f"Cannot verify privileged source path {path}: {error}", file=sys.stderr)
+        raise SystemExit(1)
+    if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid not in (0, 1000) or metadata.st_mode & 0o002:
+        print(
+            f"Refusing privileged execution: source directory is not protected: {path}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+ignored = {".git", ".dashboard-venv", ".ryu39", ".venv", ".venv-dashboard", ".venv-dashboard-probe", ".venv-ryu39", ".venv-ryu39-probe", ".venv39", "venv", "__pycache__"}
+for current, directories, filenames in os.walk(root, followlinks=False):
+    remaining = []
+    for name in directories:
+        if name in ignored or name.startswith("."):
+            continue
+        directory = os.path.join(current, name)
+        try:
+            metadata = os.stat(directory, follow_symlinks=False)
+        except OSError as error:
+            print(f"Cannot verify privileged source directory {directory}: {error}", file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid not in (0, 1000) or metadata.st_mode & 0o002:
+            print(
+                f"Refusing privileged execution: source directory is not protected: {directory}",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+        remaining.append(name)
+    directories[:] = remaining
+    for name in filenames:
+        if not name.endswith((".py", ".so")):
+            continue
+        source = os.path.join(current, name)
+        try:
+            metadata = os.stat(source, follow_symlinks=False)
+        except OSError as error:
+            print(f"Cannot verify privileged source file {source}: {error}", file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid not in (0, 1000) or metadata.st_mode & 0o002:
+            print(
+                f"Refusing privileged execution: source file is not protected: {source}",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+PY
+}
+
+prepare_start() {
+    [[ -f "$TOPOLOGY" ]] || {
+        echo "Topology script not found: $TOPOLOGY" >&2
+        return 1
+    }
+    topology_tree_is_trusted || return 1
+    /usr/bin/python3 -c 'import mininet' >/dev/null 2>&1 || {
+        echo "System Python cannot import Mininet." >&2
+        return 1
+    }
+    if [[ ! -d "$LOG_DIR" ]]; then
+        install -d -o root -g root -m 0750 -- "$LOG_DIR"
+    fi
+    local log_dir_mode
+    log_dir_mode="$(stat -c '%a' -- "$LOG_DIR")"
+    [[ -d "$LOG_DIR" && ! -L "$LOG_DIR"
+        && "$(stat -c '%u' -- "$LOG_DIR")" == 0
+        && $((8#$log_dir_mode & 0022)) -eq 0 ]] || {
+        echo "Topology log directory is not a protected root-owned directory: $LOG_DIR" >&2
+        return 1
+    }
+    if [[ -e "$LOGFILE" || -L "$LOGFILE" ]]; then
+        local log_file_mode
+        log_file_mode="$(stat -c '%a' -- "$LOGFILE")"
+        [[ -f "$LOGFILE" && ! -L "$LOGFILE"
+            && "$(stat -c '%u' -- "$LOGFILE")" == 0
+            && $((8#$log_file_mode & 0022)) -eq 0 ]] || {
+            echo "Topology log path is not a root-owned regular file: $LOGFILE" >&2
+            return 1
+        }
+    else
+        install -o root -g root -m 0640 /dev/null "$LOGFILE"
+    fi
+}
+
+do_stop() {
+    local record pid expected_ticks
+    if record="$(managed_pid_record)"; then
+        read -r pid expected_ticks <<<"$record"
+    else
+        local status=$?
+        if [[ "$status" -eq 2 ]]; then
+            return 1
+        fi
+        clear_pid_record
+        echo "No topology process managed by this helper is running."
+        return 0
+    fi
+    if ! process_matches_topology "$pid" ||
+        [[ "$(process_start_ticks "$pid")" != "$expected_ticks" ]]; then
+        echo "Topology process identity changed; refusing to signal PID $pid." >&2
+        return 1
+    fi
+    if ! kill -TERM "$pid"; then
+        if ! process_matches_topology "$pid" ||
+            [[ "$(process_start_ticks "$pid")" != "$expected_ticks" ]]; then
+            clear_pid_record
+            echo "Topology process exited before it could be signaled."
+            return 0
+        fi
+        echo "Could not send SIGTERM to verified topology PID $pid." >&2
+        return 1
+    fi
+    for ((attempt = 0; attempt < 25; attempt++)); do
+        if ! process_matches_topology "$pid" ||
+            [[ "$(process_start_ticks "$pid")" != "$expected_ticks" ]]; then
+            break
+        fi
+        sleep 1
+    done
+    if process_matches_topology "$pid" &&
+        [[ "$(process_start_ticks "$pid")" == "$expected_ticks" ]]; then
+        echo "Topology did not stop gracefully; sending SIGKILL to verified PID $pid." >&2
+        kill -KILL "$pid"
+        for ((attempt = 0; attempt < 5; attempt++)); do
+            if ! process_matches_topology "$pid" ||
+                [[ "$(process_start_ticks "$pid")" != "$expected_ticks" ]]; then
+                break
+            fi
+            sleep 1
+        done
+        if process_matches_topology "$pid" &&
+            [[ "$(process_start_ticks "$pid")" == "$expected_ticks" ]]; then
+            echo "Verified topology PID $pid did not exit after SIGKILL." >&2
+            return 1
+        fi
+    fi
+    clear_pid_record
+    echo "Topology stopped (PID $pid)."
+}
+
+do_start() {
+    local record state detail pid ticks
+    prepare_start || return 1
+
+    if record="$(managed_pid_record)"; then
+        read -r pid ticks <<<"$record"
+        state="$(api_state)"
+        if [[ "$state" == "running" ]]; then
+            echo "Topology is already running and its API reports healthy."
+            return 0
+        fi
+        if [[ "$state" == "failed" ]]; then
+            detail="$(api_error)"
+            echo "Topology reported startup failure: ${detail:-no API error detail}." >&2
+            do_stop || return 1
+            return 1
+        fi
+        echo "Topology process exists; waiting for its health API..."
+    else
+        local status=$?
+        if [[ "$status" -eq 2 ]]; then
+            return 1
+        fi
+        : >>"$LOGFILE"
+        nohup env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root PYTHONUNBUFFERED=1 \
+            /usr/bin/python3 "$TOPOLOGY" 9>&- >>"$LOGFILE" 2>&1 </dev/null &
+        pid=$!
+        ticks=""
+        for ((attempt = 0; attempt < 50; attempt++)); do
+            if process_matches_topology "$pid"; then
+                ticks="$(process_start_ticks "$pid")" || break
+                break
+            fi
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 0.1
+        done
+        if [[ -z "$ticks" ]]; then
+            echo "New process did not acquire the expected topology identity." >&2
+            kill -TERM "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            return 1
+        fi
+        write_pid_record "$pid" "$ticks"
+        echo "Started topology process (PID $pid); waiting for API and network convergence..."
+    fi
+
+    for ((attempt = 0; attempt < STARTUP_TIMEOUT; attempt++)); do
+        if ! valid_pid; then
+            echo "Topology process exited or changed identity. Recent topology log:" >&2
+            tail -n 60 "$LOGFILE" >&2 || true
+            clear_pid_record
+            return 1
+        fi
+        state="$(api_state)"
+        if [[ "$state" == "running" ]]; then
+            echo "Topology API and network convergence verified."
+            return 0
+        fi
+        if [[ "$state" == "failed" ]]; then
+            detail="$(api_error)"
+            echo "Topology reported startup failure: ${detail:-no API error detail}." >&2
+            tail -n 60 "$LOGFILE" >&2 || true
+            do_stop || return 1
+            return 1
+        fi
+        sleep 1
+    done
+
+    echo "Topology API did not become healthy within ${STARTUP_TIMEOUT} seconds." >&2
+    tail -n 60 "$LOGFILE" >&2 || true
+    do_stop || return 1
+    return 1
+}
+
+case "$ACTION" in
+    status)
+        if record="$(managed_pid_record)"; then
+            read -r pid ticks <<<"$record"
+            state="$(api_state)"
+            echo "Topology process: running (PID $pid)"
+            echo "Topology API: $state"
+            if [[ "$state" != "running" ]]; then
+                detail="$(api_error)"
+                [[ -z "$detail" ]] || echo "Topology detail: $detail"
+                exit 1
+            fi
+        else
+            status=$?
+            if [[ "$status" -eq 2 ]]; then
+                exit 1
+            fi
+            echo "Topology process: stopped"
+            exit 1
+        fi
+        ;;
+    start) do_start ;;
+    stop) do_stop ;;
+    restart)
+        prepare_start || exit 1
+        do_stop
+        do_start
+        ;;
+esac

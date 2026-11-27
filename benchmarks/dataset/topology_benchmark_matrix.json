@@ -1,0 +1,40 @@
+{
+  "dataset_name": "SNDlib-Derived-Mesh5-Host8-Benchmark-Dataset",
+  "source_topology_standard": "SNDlib (Survivable Network Design Library) / Internet Topology Zoo",
+  "topology": {
+    "nodes": [
+      {"id": "s1", "type": "OpenFlow13_Switch", "dpid": "0000000000000001", "connected_hosts": ["h1", "h2"]},
+      {"id": "s2", "type": "OpenFlow13_Switch", "dpid": "0000000000000002", "connected_hosts": ["h3", "h4"]},
+      {"id": "s3", "type": "OpenFlow13_Switch", "dpid": "0000000000000003", "connected_hosts": ["h5", "h6"]},
+      {"id": "s4", "type": "OpenFlow13_Switch", "dpid": "0000000000000004", "connected_hosts": ["h7"]},
+      {"id": "s5", "type": "OpenFlow13_Switch", "dpid": "0000000000000005", "connected_hosts": ["h8"]}
+    ],
+    "hosts": [
+      {"id": "h1", "ip": "10.0.0.1", "mac": "00:00:00:00:00:01", "switch": "s1"},
+      {"id": "h2", "ip": "10.0.0.2", "mac": "00:00:00:00:00:02", "switch": "s1", "services": ["http://10.0.0.2:8080/health"]},
+      {"id": "h3", "ip": "10.0.0.3", "mac": "00:00:00:00:00:03", "switch": "s2", "daemons": ["acn_fault_worker"]},
+      {"id": "h4", "ip": "10.0.0.4", "mac": "00:00:00:00:00:04", "switch": "s2"},
+      {"id": "h5", "ip": "10.0.0.5", "mac": "00:00:00:00:00:05", "switch": "s3"},
+      {"id": "h6", "ip": "10.0.0.6", "mac": "00:00:00:00:00:06", "switch": "s3"},
+      {"id": "h7", "ip": "10.0.0.7", "mac": "00:00:00:00:00:07", "switch": "s4"},
+      {"id": "h8", "ip": "10.0.0.8", "mac": "00:00:00:00:00:08", "switch": "s5"}
+    ],
+    "edges": [
+      {"source": "s1", "target": "s2", "capacity_mbps": 1000, "base_latency_ms": 1.0, "role": "primary"},
+      {"source": "s1", "target": "s4", "capacity_mbps": 1000, "base_latency_ms": 1.5, "role": "secondary"},
+      {"source": "s2", "target": "s3", "capacity_mbps": 1000, "base_latency_ms": 1.0, "role": "critical_core", "fault_domain": "link_failure"},
+      {"source": "s2", "target": "s4", "capacity_mbps": 1000, "base_latency_ms": 2.0, "role": "alternate_failover"},
+      {"source": "s3", "target": "s5", "capacity_mbps": 1000, "base_latency_ms": 1.2, "role": "transit_segment", "fault_domain": "path_failure"},
+      {"source": "s4", "target": "s5", "capacity_mbps": 1000, "base_latency_ms": 1.8, "role": "alternate_failover"}
+    ]
+  },
+  "traffic_demands": {
+    "total_directed_pairs": 56,
+    "demand_matrix_formula": "N * (N - 1) = 8 * 7 = 56",
+    "sla_thresholds": {
+      "reachability_target_percent": 100.0,
+      "max_allowable_packet_loss_post_recovery_percent": 0.0,
+      "carrier_grade_protection_switching_sla_ms": 50.0
+    }
+  }
+}

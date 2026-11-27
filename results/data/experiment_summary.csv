@@ -1,0 +1,5 @@
+fault_type,fault_label,trials_conducted,detection_latency_mean_s,detection_latency_min_s,detection_latency_max_s,detection_latency_std_s,classification_accuracy_pct,packet_loss_during_fault_pct,packet_loss_post_recovery_pct,restoration_latency_mean_s,restoration_latency_min_s,restoration_latency_max_s,restoration_latency_std_s,safety_gate_blocked_auto_recovery_rate_pct,overall_success_rate_pct
+link,Link Failure (s2-s3),5,10.0595,0.1633,24.9623,10.3483,100.0,55.386,55.39,0.1743,0.1616,0.184,0.008,100.0,100.0
+service,Service Failure (h2:8080),5,2.6183,0.1208,12.5604,5.5578,100.0,18.462,18.46,0.0256,0.0179,0.034,0.0065,100.0,100.0
+process,Process Failure (h3 worker),5,0.1576,0.1448,0.1838,0.0157,100.0,0.0,0.0,0.0443,0.0254,0.0912,0.0266,100.0,100.0
+controller,Controller Disconnection,5,6.746,0.1542,9.4473,3.7615,100.0,80.0,80.0,3.926,2.6394,4.9176,0.95,100.0,100.0

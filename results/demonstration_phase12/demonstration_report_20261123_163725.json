@@ -1,0 +1,83 @@
+{
+  "started_at": "2026-11-23T11:04:13.349602+00:00",
+  "scenarios": {
+    "link": {
+      "fault_id": "link",
+      "target": "s2-s3",
+      "expected_classification": "link_failure",
+      "expected_handler": "restore_link",
+      "injection_time": "2026-11-23T11:04:14.394791+00:00",
+      "detection_time": "2026-11-23T11:04:15.639367+00:00",
+      "detection_latency_sec": 1.245,
+      "actual_classification": "link_failure",
+      "recovery_time": "2026-11-23T11:05:03.504144+00:00",
+      "recovery_duration_sec": 47.865,
+      "actual_action": "restore_link",
+      "recovery_verified": true,
+      "post_connectivity": "56/56",
+      "status": "LIVE RECOVERY VERIFIED"
+    },
+    "service": {
+      "fault_id": "service",
+      "target": "h2:health_service",
+      "expected_classification": "service_stopped",
+      "expected_handler": "restart_service",
+      "injection_time": "2026-11-23T11:05:48.743576+00:00",
+      "detection_time": "2026-11-23T11:05:49.079262+00:00",
+      "detection_latency_sec": 0.336,
+      "actual_classification": "service_stopped",
+      "recovery_time": "2026-11-23T11:05:50.120338+00:00",
+      "recovery_duration_sec": 1.041,
+      "actual_action": "restart_service",
+      "recovery_verified": true,
+      "post_connectivity": "56/56",
+      "status": "LIVE RECOVERY VERIFIED"
+    },
+    "process": {
+      "fault_id": "process",
+      "target": "h3:sleep-worker",
+      "expected_classification": "process_failure",
+      "expected_handler": "restart_process",
+      "injection_time": "2026-11-23T11:05:59.152994+00:00",
+      "detection_time": "2026-11-23T11:05:59.778312+00:00",
+      "detection_latency_sec": 0.625,
+      "actual_classification": "process_failure",
+      "recovery_time": "2026-11-23T11:06:00.819024+00:00",
+      "recovery_duration_sec": 1.041,
+      "actual_action": "restart_process",
+      "recovery_verified": true,
+      "post_connectivity": "56/56",
+      "status": "LIVE RECOVERY VERIFIED"
+    },
+    "controller": {
+      "fault_id": "controller",
+      "target": "s1-s5",
+      "expected_classification": "controller_disconnection",
+      "expected_handler": "restore_controller",
+      "injection_time": "2026-11-23T11:06:09.845150+00:00",
+      "detection_time": "2026-11-23T11:06:10.807830+00:00",
+      "detection_latency_sec": 0.963,
+      "actual_classification": "controller_disconnection",
+      "recovery_time": "2026-11-23T11:06:43.344526+00:00",
+      "recovery_duration_sec": 32.537,
+      "actual_action": "restore_controller",
+      "recovery_verified": true,
+      "post_connectivity": "56/56",
+      "status": "LIVE RECOVERY VERIFIED"
+    }
+  },
+  "baseline_pre": {
+    "dashboard_health": "HEALTHY",
+    "mininet_state": "running",
+    "ryu_pid": 45179,
+    "pings": "56/56"
+  },
+  "baseline_post": {},
+  "completed": true,
+  "completed_at": "2026-11-23T11:07:25.818395+00:00",
+  "safety_final": {
+    "main_power": "OFF",
+    "main_power_enabled": false,
+    "auto_recovery": false
+  }
+}
