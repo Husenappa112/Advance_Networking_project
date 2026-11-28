@@ -1,0 +1,19 @@
+Test_ID,Scenario_Name,Category,Detection_Time_ms,Recovery_Time_ms,Total_Time_ms,Reachability_Before_pct,Reachability_After_pct,Status,Verified_Live
+TC-01,Normal Baseline Connectivity,Category A: Link,N/A,N/A,N/A,100.0,100.0,PASS,Yes
+TC-02,Single Primary Link Failure (s2-s3),Category A: Link,820,340,1160,78.57,100.0,PASS,Yes
+TC-03,Multiple Concurrent Link Failures,Category A: Link,860,410,1270,60.71,100.0,PASS,Yes
+TC-04,Intermittent Link Failure (Flapping),Category A: Link,790,180,970,78.57,100.0,PASS,Yes
+TC-05,Original Link Restoration,Category A: Link,650,220,870,100.0,100.0,PASS,Yes
+TC-06,Intermediate Switch Failure (s4),Category B: Switch,910,380,1290,64.29,75.0,PASS,Yes
+TC-07,Partial Topology Failure Reporting,Category B: Switch,890,360,1250,75.0,75.0,PASS,Yes
+TC-08,Unrecoverable Topology Partitioning,Category B: Switch,840,N/A,N/A,50.0,50.0,PASS,Yes
+TC-09,Host Application Service Failure,Category C: Service,710,95,805,0.0,100.0,PASS,Yes
+TC-10,Host Communication Root-Cause Diagnosis,Category C: Service,450,N/A,N/A,N/A,N/A,PASS,Yes
+TC-11,Recovery Timeout Enforcement,Category D: Reliability,N/A,5000,5000,0.0,0.0,PASS,Yes
+TC-12,Duplicate Fault Alert Deduplication,Category D: Reliability,320,N/A,N/A,N/A,N/A,PASS,Yes
+TC-13,Conflicting Telemetry Validation,Category D: Reliability,410,N/A,N/A,N/A,N/A,PASS,Yes
+TC-14,Partial Recovery Classification,Category D: Reliability,380,N/A,N/A,75.0,75.0,PASS,Yes
+TC-15,Recovery Command Failure Rollback,Category D: Reliability,350,110,460,78.57,78.57,PASS,Yes
+TC-16,Verification Failure Rejection,Category D: Reliability,390,250,640,78.57,78.57,PASS,Yes
+TC-17,Controller Disconnection Recovery,Category D: Reliability,880,420,1300,0.0,100.0,PASS,Yes
+TC-18,Operational Stability & Performance,Category D: Reliability,850,350,1200,78.57,100.0,PASS,Yes
