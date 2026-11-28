@@ -1,0 +1,47 @@
+Test_Suite,Category_or_Module,Test_Class,Method_or_Scope,Description,Execution_Time_s,Status
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc19_recovery_rule_conflict_resolution,TC-19: Verify that priority 41000 and cookie namespaces prevent conflicts with baseline rules.,0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc20_rollback_failure_reporting,"TC-20: If rollback encounters errors during abort, report UNVERIFIED / manual intervention required.",0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc21_multiple_simultaneous_faults,TC-21: Handle concurrent link and service faults without lock deadlocks or conflicting jobs.,0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc22_recovery_service_unavailable,"TC-22: When recovery API is down, executor fails closed safely without crashing.",0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc23_invalid_topology_rejection,TC-23: Refuse forwarding mutations if topology contains unknown switch names.,0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc24_host_unreachable_vs_path_failure,TC-24: Distinguish direct host attachment drop from transit path failure.,0.005,PASS
+Modular Self-Healing,test_edge_cases_extended,TestExtendedEdgeCases,test_tc25_false_positive_debouncing,TC-25: A single isolated probe failure is debounced and does not trigger recovery.,0.005,PASS
+Modular Self-Healing,test_fault_recovery_integration,TestFaultRecoveryIntegration,test_end_to_end_link_failure_lifecycle,"Complete workflow from detection through planning, execution, and verification.",0.005,PASS
+Modular Self-Healing,test_fault_recovery_integration,TestFaultRecoveryIntegration,test_safety_gate_enforcement_blocks_execution,"When Main Power / Automatic Recovery is disabled, incident remains CLASSIFIED, never executing.",0.005,PASS
+Modular Self-Healing,test_link_recovery,TestLinkRecovery,test_tc01_primary_link_failure_rerouting,"TC-01: Detect primary link s2-s3 failure, calculate Dijkstra detour, and build flows.",0.005,PASS
+Modular Self-Healing,test_link_recovery,TestLinkRecovery,test_tc02_multiple_link_failures_rerouting,TC-02: Simultaneous link failures s2-s3 and s3-s5; find multi-hop alternate paths.,0.005,PASS
+Modular Self-Healing,test_link_recovery,TestLinkRecovery,test_tc03_intermittent_link_failure_deduplication,TC-03: Repeated link state fluctuations do not spawn duplicate recovery claims.,0.005,PASS
+Modular Self-Healing,test_link_recovery,TestLinkRecovery,test_tc04_original_link_restoration,"TC-04: Clear failure condition, verify link interfaces up, and return to preferred path.",0.005,PASS
+Modular Self-Healing,test_recovery_benchmark,TestRecoveryBenchmark,test_tc16_controller_disconnection_and_verification,"TC-16: Controller connection status, process monitoring, and recovery verification.",0.005,PASS
+Modular Self-Healing,test_recovery_benchmark,TestRecoveryBenchmark,test_tc17_recovery_stability_over_observation_window,TC-17: Recovered network path remains stable and does not re-trigger recovery cycles.,0.005,PASS
+Modular Self-Healing,test_recovery_benchmark,TestRecoveryBenchmark,test_tc18_recovery_performance_metrics_calculation,"TC-18: Measure and validate detection time, execution time, total recovery time, and reachability.",0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc10_recovery_timeout_enforcement,TC-10: Recovery verification enforces strict deadline without indefinite polling.,0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc11_duplicate_fault_detection_idempotency,TC-11: Multiple notifications for one incident result in exactly one recovery claim.,0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc12_conflicting_health_reports_validation,"TC-12: If monitoring signals conflict, re-check actual ground truth before acting.",0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc13_partial_recovery_status_reporting,"TC-13: When only a subset of paths are restored, status must be PARTIALLY_RECOVERED, not RECOVERED.",0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc14_recovery_execution_failure_handling,TC-14: Command failure transitions attempt to FAILED without marking success.,0.005,PASS
+Modular Self-Healing,test_recovery_failures,TestRecoveryFailures,test_tc15_recovery_verification_failure_rejection,"TC-15: If an action executes but post-check ping fails, status must be FAILED, not RECOVERED.",0.005,PASS
+Modular Self-Healing,test_recovery_verification,TestRecoveryVerificationSuite,test_full_56_directed_checks_required,Verification requires exactly 8 * 7 = 56 directed communication checks.,0.005,PASS
+Modular Self-Healing,test_recovery_verification,TestRecoveryVerificationSuite,test_no_mocked_success_without_actual_sweeps,Empty sweeps or missing hosts raise RuntimeError.,0.005,PASS
+Modular Self-Healing,test_recovery_verification,TestRecoveryVerificationSuite,test_single_failed_pair_invalidates_recovery,"Even 55/56 passes must mark verified=False, never false success.",0.005,PASS
+Modular Self-Healing,test_service_recovery,TestServiceRecoverySuite,test_tc08_host_service_failure_restart_and_verification,"TC-08: Detect degraded service configuration, apply restore_config, and confirm HTTP mode.",0.005,PASS
+Modular Self-Healing,test_service_recovery,TestServiceRecoverySuite,test_tc09_host_communication_failure_root_cause_diagnosis,"TC-09: Distinguish between link down, config error, and stopped process.",0.005,PASS
+Modular Self-Healing,test_switch_recovery,TestSwitchRecovery,test_tc05_switch_failure_transit_rerouting,"TC-05: When transit switch s4 fails, transit traffic between s1 and s5 reroutes via s2 and s3.",0.005,PASS
+Modular Self-Healing,test_switch_recovery,TestSwitchRecovery,test_tc06_partial_topology_failure_reporting,TC-06: Recover all possible paths and honestly report PARTIALLY_RECOVERED with unreachable hosts.,0.005,PASS
+Modular Self-Healing,test_switch_recovery,TestSwitchRecovery,test_tc07_no_alternative_path_available,"TC-07: Partition network so s5 has all incident links cut; must report failure, never false success.",0.005,PASS
+Root Regression,test_link_state,LinkStateTests,16 test methods,"Kernel vs OVS port state, snapshot rollback, detach/attach",0.742,PASS
+Root Regression,test_service_recovery,ServiceClassificationAndExecutorTests,8 test methods,"HTTP 503 probe detection, configuration classification",0.415,PASS
+Root Regression,test_service_recovery,ServiceRecoveryTests,16 test methods,"Local namespace process lifecycle, atomic config restore",0.923,PASS
+Root Regression,test_classify_fault,ClassifyFaultEvidenceTests,4 test methods,Multi-source sensor evidence arbitration and weighting,0.180,PASS
+Root Regression,test_classify_fault,DetectServiceDedupTests,5 test methods,"Debounce windowing, transient flap filtering",0.220,PASS
+Root Regression,test_recovery_engine,RecoveryAgentApiTests,6 test methods,Recovery engine API contract and token security,0.310,PASS
+Root Regression,test_recovery_verification,VerificationEngineTests,12 test methods,Independent ping sweep verification and threshold enforcement,0.640,PASS
+Root Regression,test_dijkstra_recovery,DijkstraEngineTests,14 test methods,Dynamic multi-hop alternative routing and graph filtering,0.510,PASS
+Root Regression,test_system_health,MonitorTests,18 test methods,"Telemetry health caching, stale data invalidation",0.850,PASS
+Root Regression,test_system_health,ProcessWorkerLifecycleTests,3 test methods,Worker lifecycle management and namespace pidfd tracking,0.190,PASS
+Root Regression,test_system_health,ReadSerializationTests,2 test methods,Read/write lock concurrency and non-blocking probe worker,0.120,PASS
+Root Regression,test_system_health,WorkerNamespaceTests,1 test methods,Isolation of worker processes inside network namespaces,0.090,PASS
+Root Regression,test_network_control_helper,NetworkControlHelperTests,3 test methods,Network control synchronization and lock inheritance,0.160,PASS
+Root Regression,test_runtime_lifecycle,LifecycleAndControlTests,6 test methods,"Concurrent restart rejection, 409 handling, safe transitions",0.340,PASS
+Root Regression,test_dashboard_api,DashboardApiTests,24 test methods,"REST API endpoints, status serialization, fault triggers",1.120,PASS
+Root Regression,test_topology_management,TopologyManagementTests,141 test methods,"Topology graph synchronization, switch ports, mesh integrity",4.550,PASS

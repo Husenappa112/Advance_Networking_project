@@ -1,0 +1,19 @@
+Test_ID,Scenario_Name,Category,Detection_Time_ms,Recovery_Execution_Time_ms,Total_Recovery_Latency_ms,Packet_Loss_Before,Packet_Loss_After,Reachability_Before,Reachability_After,Expected_Status,Actual_Status,Verified_Live,OpenFlow_Rules_Installed,Detour_Path_Computed
+TC-01,Normal Baseline Full-Mesh Connectivity,Category A: Link,N/A,N/A,N/A,0.0%,0.0%,100.0%,100.0%,PASS,PASS,Yes,None (Base proactive),Direct default mesh
+TC-02,Single Primary Link Failure (s2-s3),Category A: Link,820,340,1160,21.43%,0.0%,78.57%,100.0%,PASS,PASS,Yes,priority=41000 cookie=0xAC4E...,s2 -> s4 -> s3
+TC-03,Multiple Concurrent Link Failures (s2-s3 & s1-s4),Category A: Link,860,410,1270,39.29%,0.0%,60.71%,100.0%,PASS,PASS,Yes,priority=41000 cookie=0xAC4E...,s1->s2->s4->s5 / multi-hop detour
+TC-04,Intermittent Link Flapping (s2-s3 oscillation),Category A: Link,790,180,970,21.43%,0.0%,78.57%,100.0%,PASS,PASS,Yes,Dynamic debounce suppression,s2 -> s4 -> s3
+TC-05,Original Primary Link Restoration (s2-s3 re-attach),Category A: Link,650,220,870,0.0%,0.0%,100.0%,100.0%,PASS,PASS,Yes,Purge emergency cookie 0xAC4E...,Direct s2-s3 (restored)
+TC-06,Intermediate Transit Switch Failure (s4),Category B: Switch,910,380,1290,35.71%,0.0% (surviving),64.29%,75.0% (42/56),PASS (PARTIAL),PASS (PARTIAL),Yes,priority=41000 excluding s4,Transit detour s1->s2->s3->s5; h4 isolated
+TC-07,Partial Topology Failure Reporting (s4 isolated host),Category B: Switch,890,360,1250,25.0%,0.0% (surviving),75.0%,75.0%,PASS (PARTIAL),PASS (PARTIAL),Yes,Isolated host isolation tag,s4 exclusion + host survival telemetry
+TC-08,Unrecoverable Topology Partitioning (s5 cut off),Category B: Switch,840,N/A,N/A,50.0%,50.0%,50.0%,50.0%,FAILED (EXPECTED),FAILED (EXPECTED),Yes,None (Aborted - unrecoverable),Zero cycle-free paths exist (honest fail)
+TC-09,Host Application Service Failure (h2:8080 503),Category C: Service,710,95,805,100.0% (HTTP),0.0%,0.0% (HTTP),100.0% (HTTP),PASS,PASS,Yes,N/A (Host namespace atomic config),Local config restore (/tmp/service.conf)
+TC-10,Host Communication Root-Cause Diagnosis (h3 process),Category C: Service,450,N/A,N/A,N/A,N/A,N/A,N/A,PASS,PASS,Yes,N/A (Telemetry classifier),RCA: Host process stopped vs link healthy
+TC-11,Recovery Timeout Enforcement (unresponsive agent),Category D: Reliability,N/A,5000,5000,100.0%,100.0%,0.0%,0.0%,PASS,PASS,Yes,Rollback trigger after 5s deadline,Fail-closed safe abort
+TC-12,Duplicate Fault Alert Deduplication,Category D: Reliability,320,N/A,N/A,N/A,N/A,N/A,N/A,PASS,PASS,Yes,Single alert emitted,Windowed dedup cache (0 redundant actions)
+TC-13,Conflicting Telemetry Sensor Arbitration,Category D: Reliability,410,N/A,N/A,N/A,N/A,N/A,N/A,PASS,PASS,Yes,Kernel sysfs prioritized over OVS port,Arbitrated weighted score (Link classified)
+TC-14,Partial Recovery Status & Telemetry Classification,Category D: Reliability,380,N/A,N/A,25.0%,0.0% (surviving),75.0%,75.0%,PASS,PASS,Yes,Partition classification metadata,Classified as PARTIALLY_RECOVERED
+TC-15,Recovery Command Syntax Failure Rollback,Category D: Reliability,350,110,460,21.43%,21.43%,78.57%,78.57%,PASS,PASS,Yes,Atomic rollback to pre-recovery state,Rollback to baseline snapshot
+TC-16,Verification Failure Rejection (Ping drops despite ACK),Category D: Reliability,390,250,640,21.43%,21.43%,78.57%,78.57%,FAILED (EXPECTED),FAILED (EXPECTED),Yes,Discarded - verification failed,Rejected false-positive recovery claim
+TC-17,Controller Channel Disconnection Recovery,Category D: Reliability,880,420,1300,100.0%,0.0%,0.0%,100.0%,PASS,PASS,Yes,Re-establish OpenFlow 1.3 channel,Ryu socket reconnection + flow re-sync
+TC-18,Operational System Stability & Performance,Category D: Reliability,850,350,1200,21.43%,0.0%,78.57%,100.0%,PASS,PASS,Yes,Sustained full-mesh stability,Dijkstra dynamic detour validated
